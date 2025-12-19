@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>해리 포터와 비밀의 테트리스</title>
+    <title>Harry Potter and the Tetris of Secrets</title>
     <style>
         /* 기본 스타일 및 해리포터 분위기 조성 */
         body {
@@ -14,41 +14,42 @@
             margin: 0;
             background-color: #0d0d0d;
             font-family: 'Garamond', 'Apple SD Gothic Neo', serif;
-            color: #d4af37; /* 마법 같은 금색 */
-            /* 배경 이미지 설정 */
+            color: #d4af37;
+            /* 배경 이미지 설정 (비율에 맞춰 꽉 채움) */
             background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('Chamber of secret.webp');
             background-size: cover;
             background-position: center;
+            overflow: hidden;
         }
 
         h1 {
-            font-size: 2.5em;
-            text-shadow: 0 0 10px #d4af37, 2px 2px 2px #000;
+            font-size: 2.8em;
+            text-shadow: 0 0 15px #d4af37, 2px 2px 4px #000;
             margin-bottom: 20px;
+            text-align: center;
         }
 
         #tetris-container {
             display: flex;
             gap: 30px;
-            background-color: rgba(20, 20, 20, 0.85); /* 투명감 있는 어두운 배경 */
+            background-color: rgba(15, 15, 15, 0.85); 
             padding: 25px;
             border-radius: 15px;
             border: 3px solid #d4af37;
-            box-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
-            backdrop-filter: blur(5px);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(212, 175, 55, 0.2);
+            backdrop-filter: blur(8px);
         }
 
         #game-canvas {
             border: 4px solid #5d4037;
             background-color: rgba(0, 0, 0, 0.9);
-            box-shadow: inset 0 0 20px #000;
         }
 
         #info {
             width: 180px;
             padding: 15px;
-            background-color: rgba(45, 45, 45, 0.5);
-            border: 1px solid #d4af37;
+            background-color: rgba(45, 45, 45, 0.4);
+            border: 1px solid rgba(212, 175, 55, 0.5);
             border-radius: 10px;
             text-align: center;
         }
@@ -57,14 +58,16 @@
             font-size: 1.2em;
             margin: 15px 0;
             letter-spacing: 1px;
+            color: #e0e0e0;
         }
 
         #score {
             font-weight: bold;
-            font-size: 1.5em;
+            font-size: 1.8em;
             color: #ffca28;
             display: block;
             margin-top: 5px;
+            text-shadow: 0 0 10px rgba(255, 202, 40, 0.5);
         }
 
         #next-piece-canvas {
@@ -72,6 +75,7 @@
             border: 1px solid #5d4037;
             margin: 10px auto;
             display: block;
+            border-radius: 5px;
         }
 
         #start-button {
@@ -83,28 +87,28 @@
             border: 2px solid #d4af37;
             border-radius: 8px;
             margin-top: 20px;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
             font-family: inherit;
-            text-transform: uppercase;
+            font-weight: bold;
         }
 
         #start-button:hover {
             background-color: #d4af37;
             color: #1a1a1a;
-            box-shadow: 0 0 15px #d4af37;
+            box-shadow: 0 0 20px #d4af37;
         }
 
         #start-button:disabled {
-            background-color: #333;
-            color: #777;
-            border-color: #555;
+            background-color: #222;
+            color: #555;
+            border-color: #444;
             cursor: not-allowed;
             box-shadow: none;
         }
     </style>
 </head>
 <body>
-    <h1>해리 포터와 비밀의 테트리스</h1>
+    <h1>Harry Potter and the Tetris of Secrets</h1>
 
     <div id="tetris-container">
         <canvas id="game-canvas" width="300" height="600"></canvas>
@@ -112,9 +116,9 @@
         <div id="info">
             <p>마법 점수<br><span id="score">0</span></p>
             <hr style="border: 0.5px solid #d4af37; opacity: 0.3;">
-            <p>다음 마법:</p>
+            <p>다음 주문(Block)</p>
             <canvas id="next-piece-canvas" width="100" height="100"></canvas>
-            <button id="start-button">주문 시전 (시작)</button>
+            <button id="start-button">주문 시전</button>
         </div>
     </div>
 
@@ -132,32 +136,30 @@
         let score = 0;
         let gameLoop;
         let isGameOver = true;
-
-        // 색상을 보석/마법 느낌으로 수정
-        const COLORS = [
-            null,
-            '#00e5ff', // I - 시안 (얼음 마법)
-            '#2979ff', // J - 블루 (수정)
-            '#ff9100', // L - 오렌지 (화염)
-            '#ffea00', // O - 옐로우 (번개)
-            '#00e676', // S - 그린 (독)
-            '#d500f9', // T - 퍼플 (변이)
-            '#ff1744'  // Z - 레드 (어둠의 마법)
-        ];
-
-        const TETROMINOES = [
-            [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
-            [[2,0,0],[2,2,2],[0,0,0]],                 // J
-            [[0,0,3],[3,3,3],[0,0,0]],                 // L
-            [[4,4],[4,4]],                             // O
-            [[0,5,5],[5,5,0],[0,0,0]],                 // S
-            [[0,6,0],[6,6,6],[0,0,0]],                 // T
-            [[7,7,0],[0,7,7],[0,0,0]]                  // Z
-        ];
-
         let board;
         let currentPiece;
         let nextPiece;
+
+        const COLORS = [
+            null,
+            '#00e5ff', // I
+            '#2979ff', // J
+            '#ff9100', // L
+            '#ffea00', // O
+            '#00e676', // S
+            '#d500f9', // T
+            '#ff1744'  // Z
+        ];
+
+        const TETROMINOES = [
+            [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+            [[2,0,0],[2,2,2],[0,0,0]],
+            [[0,0,3],[3,3,3],[0,0,0]],
+            [[4,4],[4,4]],
+            [[0,5,5],[5,5,0],[0,0,0]],
+            [[0,6,0],[6,6,6],[0,0,0]],
+            [[7,7,0],[0,7,7],[0,0,0]]
+        ];
 
         function initBoard() {
             board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -168,7 +170,7 @@
         function createPiece() {
             const randIndex = Math.floor(Math.random() * TETROMINOES.length);
             return {
-                shape: TETROMINOES[randIndex],
+                shape: JSON.parse(JSON.stringify(TETROMINOES[randIndex])),
                 color: randIndex + 1,
                 x: 0,
                 y: 0
@@ -176,13 +178,11 @@
         }
 
         function generateNewPiece() {
-            if (!nextPiece) {
-                nextPiece = createPiece();
-            }
+            if (!nextPiece) nextPiece = createPiece();
             currentPiece = nextPiece;
             currentPiece.x = Math.floor(COLS / 2) - Math.floor(currentPiece.shape[0].length / 2);
+            currentPiece.y = 0;
             nextPiece = createPiece();
-            
             drawNextPiece();
 
             if (checkCollision(0, 0, currentPiece.shape)) {
@@ -193,17 +193,158 @@
         function drawSquare(context, x, y, colorIndex, size) {
             context.fillStyle = COLORS[colorIndex];
             context.fillRect(x * size, y * size, size, size);
-            
-            // 테두리를 더 마법 도구처럼 입체적으로 표현
-            context.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            context.strokeStyle = 'rgba(0, 0, 0, 0.5)';
             context.strokeRect(x * size, y * size, size, size);
-            context.lineWidth = 1;
+            // 광택 효과
+            context.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            context.fillRect(x * size, y * size, size, size / 2);
         }
 
         function drawNextPiece() {
             nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-            const size = 25;
-            const offsetX = (nextCanvas.width - nextPiece.shape[0].length * size) / 2 / size;
-            const offsetY = (nextCanvas.height - nextPiece.shape.length * size) / 2 / size;
+            const size = 20;
+            const shape = nextPiece.shape;
+            const offsetX = (nextCanvas.width - shape[0].length * size) / 2;
+            const offsetY = (nextCanvas.height - shape.length * size) / 2;
 
-            for (let r = 0; r < nextPiece.shape
+            for (let r = 0; r < shape.length; r++) {
+                for (let c = 0; c < shape[r].length; c++) {
+                    if (shape[r][c]) {
+                        drawSquare(nextCtx, c + offsetX/size, r + offsetY/size, nextPiece.color, size);
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c]) drawSquare(ctx, c, r, board[r][c], GRID_SIZE);
+                }
+            }
+            if (currentPiece && !isGameOver) {
+                for (let r = 0; r < currentPiece.shape.length; r++) {
+                    for (let c = 0; c < currentPiece.shape[r].length; c++) {
+                        if (currentPiece.shape[r][c]) {
+                            drawSquare(ctx, currentPiece.x + c, currentPiece.y + r, currentPiece.color, GRID_SIZE);
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkCollision(dx, dy, newShape) {
+            const shape = newShape || currentPiece.shape;
+            for (let r = 0; r < shape.length; r++) {
+                for (let c = 0; c < shape[r].length; c++) {
+                    if (shape[r][c]) {
+                        const newX = currentPiece.x + c + dx;
+                        const newY = currentPiece.y + r + dy;
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) return true;
+                        if (newY >= 0 && board[newY][newX]) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function lockPiece() {
+            for (let r = 0; r < currentPiece.shape.length; r++) {
+                for (let c = 0; c < currentPiece.shape[r].length; c++) {
+                    if (currentPiece.shape[r][c]) {
+                        board[currentPiece.y + r][currentPiece.x + c] = currentPiece.color;
+                    }
+                }
+            }
+            clearLines();
+            generateNewPiece();
+        }
+
+        function clearLines() {
+            let linesCleared = 0;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r].every(cell => cell !== 0)) {
+                    board.splice(r, 1);
+                    board.unshift(Array(COLS).fill(0));
+                    linesCleared++;
+                    r++;
+                }
+            }
+            if (linesCleared > 0) {
+                score += [0, 100, 300, 500, 800][linesCleared];
+                scoreElement.textContent = score;
+            }
+        }
+
+        let lastTime = 0;
+        let dropCounter = 0;
+        const dropInterval = 1000;
+
+        function gameLoopFn(time = 0) {
+            if (isGameOver) return;
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            dropCounter += deltaTime;
+
+            if (dropCounter > dropInterval) {
+                if (!checkCollision(0, 1)) {
+                    currentPiece.y++;
+                } else {
+                    lockPiece();
+                }
+                dropCounter = 0;
+            }
+            draw();
+            gameLoop = requestAnimationFrame(gameLoopFn);
+        }
+
+        function rotatePiece() {
+            const shape = currentPiece.shape;
+            const N = shape.length;
+            const newShape = Array.from({ length: N }, () => Array(N).fill(0));
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    newShape[c][N - 1 - r] = shape[r][c];
+                }
+            }
+            if (!checkCollision(0, 0, newShape)) currentPiece.shape = newShape;
+            draw();
+        }
+
+        // 이벤트 리스너 등록
+        document.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+            if (e.key === 'ArrowLeft') { if (!checkCollision(-1, 0)) currentPiece.x--; }
+            else if (e.key === 'ArrowRight') { if (!checkCollision(1, 0)) currentPiece.x++; }
+            else if (e.key === 'ArrowDown') { if (!checkCollision(0, 1)) currentPiece.y++; }
+            else if (e.key === 'ArrowUp') rotatePiece();
+            draw();
+        });
+
+        startButton.addEventListener('click', () => {
+            isGameOver = false;
+            startButton.disabled = true;
+            startButton.textContent = "시전 중...";
+            initBoard();
+            nextPiece = null;
+            generateNewPiece();
+            lastTime = performance.now();
+            gameLoopFn();
+        });
+
+        function gameOver() {
+            isGameOver = true;
+            cancelAnimationFrame(gameLoop);
+            alert(`게임 오버! 당신의 마법 점수는 ${score}점입니다.`);
+            startButton.disabled = false;
+            startButton.textContent = "다시 시전하기";
+        }
+
+        // 초기 화면
+        initBoard();
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    </script>
+</body>
+</html>
